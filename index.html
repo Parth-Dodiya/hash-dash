@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hash Dash - URL Game</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: grid;
+            place-items: center;
+            min-height: 90vh;
+            text-align: center;
+            background-color: #f4f4f4;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            width: 90%;
+            max-width: 600px;
+        }
+        h1 {
+            color: #111;
+        }
+        code {
+            background-color: #e0e0e0;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .instructions {
+            max-width: 500px;
+            margin-top: 2rem;
+            line-height: 1.6;
+        }
+        .instructions {
+            max-width: 500px;
+            margin-top: 2rem;
+            line-height: 1.6;
+        }
+        .scoreboard {
+            font-size: 1.5rem;
+            font-weight: 500;
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .scoreboard div {
+            margin: 8px 0;
+        }
+        .scoreboard span {
+            font-weight: bold;
+            color: #007BFF;
+        }
+        #global-high-score {
+            color: #28a745;
+        }
+        #game-over-text {
+            color: #dc3545;
+            font-size: 2rem;
+            font-weight: bold;
+            display: none; /* Hidden by default */
+        }
+        #game-button {
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 12px 25px;
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            display: block; /* Visible by default */
+        }
+        #game-button:hover {
+            background-color: #0056b3;
+        }
+        footer {
+            margin-top: 30px;
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+	<div>
+        
+    </div>
+    <div class="container">
+        <h1>Hash Dash</h1>
+        <p>Press the correct keys before the letters scroll off the left side!</p>
+
+        <div class="instructions">
+            <strong>How to Play:</strong>
+            <br>
+            Look at the URL bar. Letters will appear on the right and move left.
+            Press the key that matches the <strong>left-most letter</strong> on the belt to destroy it.
+            If a letter reaches the end... <strong>GAME OVER!</strong>
+        </div>
+        <div class="scoreboard">
+            <div>Score: <span id="current-score">0</span></div>
+            <div>High Score: <span id="high-score">0</span></div>
+            <div>Global High Score: <span id="global-high-score">0</span></div>
+        </div>
+        
+        <h2 id="game-over-text">GAME OVER!</h2>
+        <button id="game-button">Start Game</button>
+    </div>
+
+    <footer>
+        <small>
+            <strong>Warning:</strong> This game rapidly updates your URL, which will fill your browser's history.
+            <br>
+            Consider playing in an Incognito or Private window.
+        </small>
+    </footer>
+
+    <script>
+        // --- Configuration ---
+        const BELT_LENGTH = 50;
+        const GAME_SPEED_MS = 100;
+        const SPAWN_CHANCE = 0.15;
+        const GAME_OVER_MESSAGE = '░▒▓▉...GAME-OVER...▉▓▒░';
+        const POINTS_PER_LETTER = 10;
+        const STORAGE_KEY_HIGH_SCORE = 'urlGameHighScore';
+        const STORAGE_KEY_GLOBAL_SCORE = 'urlGameGlobalScore'; // Mock DB
+
+        // --- Game State ---
+        let belt = new Array(BELT_LENGTH).fill('.');
+        let isGameOver = false;
+        let score = 0;
+        let currentHighScore = 0;
+        let currentGlobalHighScore = 0;
+
+        // --- DOM Elements ---
+        const scoreEl = document.getElementById('current-score');
+        const highScoreEl = document.getElementById('high-score');
+        const globalScoreEl = document.getElementById('global-high-score');
+        const gameOverEl = document.getElementById('game-over-text');
+        const gameBtn = document.getElementById('game-button');
+
+        // --- Utility Functions ---
+        function getRandomLetter() {
+            return String.fromCharCode(97 + Math.floor(Math.random() * 26));
+        }
+        
+        function isLetter(char) {
+            return char >= 'a' && char <= 'z';
+        }
+        
+        // --- Score Functions ---
+        function getPersonalHighScore() {
+            const hs = localStorage.getItem(STORAGE_KEY_HIGH_SCORE) || 0;
+            return parseInt(hs, 10);
+        }
+
+        function setPersonalHighScore(newScore) {
+            localStorage.setItem(STORAGE_KEY_HIGH_SCORE, newScore);
+        }
+
+        async function getGlobalHighScore() {
+            // MOCK: Replace with fetch() to your DB
+            const ghs = localStorage.getItem(STORAGE_KEY_GLOBAL_SCORE) || 0;
+            return Promise.resolve(parseInt(ghs, 10));
+        }
+
+        async function submitGlobalHighScore(newScore) {
+            // MOCK: Replace with fetch() to your DB
+            console.log(`Submitting new global high score to DB: ${newScore}`);
+            localStorage.setItem(STORAGE_KEY_GLOBAL_SCORE, newScore);
+            return Promise.resolve();
+        }
+        
+        // --- Game Logic Functions ---
+
+        function addScore(points) {
+            score += points;
+            scoreEl.textContent = score;
+        }
+
+        async function endGame() {
+            isGameOver = true;
+            location.hash = GAME_OVER_MESSAGE;
+            
+            // Update UI
+            gameOverEl.style.display = 'block';
+            gameBtn.textContent = 'Play Again';
+            gameBtn.style.display = 'block';
+
+            // Check & set personal high score
+            if (score > currentHighScore) {
+                currentHighScore = score;
+                setPersonalHighScore(score);
+                highScoreEl.textContent = score;
+            }
+            
+            // Check & set global high score
+            if (score > currentGlobalHighScore) {
+                currentGlobalHighScore = score;
+                await submitGlobalHighScore(score);
+                globalScoreEl.textContent = score;
+            }
+        }
+        
+        function startGame() {
+            // Reset game state
+            score = 0;
+            isGameOver = false;
+            belt = new Array(BELT_LENGTH).fill('.');
+            
+            // Reset UI
+            scoreEl.textContent = '0';
+            gameOverEl.style.display = 'none';
+            gameBtn.style.display = 'none'; // Hide the button during gameplay
+            
+            // Start the game loop
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (isGameOver) return;
+
+            const removedChar = belt.shift();
+            
+            if (isLetter(removedChar)) {
+                endGame();
+                return;
+            }
+
+            let newChar = (Math.random() < SPAWN_CHANCE) ? getRandomLetter() : '.';
+            belt.push(newChar);
+
+            location.hash = belt.join('');
+            setTimeout(gameLoop, GAME_SPEED_MS);
+        }
+
+        function handleKeyPress(event) {
+            // Don't register key presses if the game isn't running
+            if (isGameOver) return;
+
+            const key = event.key.toLowerCase();
+            if (!isLetter(key)) return;
+
+            const targetIndex = belt.findIndex(isLetter);
+
+            if (targetIndex !== -1 && key === belt[targetIndex]) {
+                belt[targetIndex] = '.';
+                addScore(POINTS_PER_LETTER);
+                location.hash = belt.join('');
+            }
+        }
+
+        /**
+         * Loads initial scores and sets up the page.
+         */
+        function initialize() {
+            // Load and display scores
+            currentHighScore = getPersonalHighScore();
+            highScoreEl.textContent = currentHighScore;
+            
+            getGlobalHighScore().then(ghs => {
+                currentGlobalHighScore = ghs;
+                globalScoreEl.textContent = ghs;
+            });
+
+            // Set up listeners
+            document.addEventListener('keydown', handleKeyPress);
+            gameBtn.addEventListener('click', startGame);
+        }
+
+        // --- Start the App ---
+        initialize(); // Run on page load
+    </script>
+</body>
+</html>
